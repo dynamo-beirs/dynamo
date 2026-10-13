@@ -55,7 +55,7 @@ export const SHEET_URLS = {
 /* Current Season Layout */
 
 export const CURRENT_SEASON_LAYOUT = {
-    matchCols: { first: 5, last: 26 },
+    matchCols: { first: 5, last: 27 },
     rows: {
         opponent: 1, date: 2, time: 3, stadium: 4, homeAway: 5,
         result: 73, goalsFor: 74, goalsAgainst: 75, goalscorers: 77,
