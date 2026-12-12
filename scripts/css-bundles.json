@@ -1,5 +1,6 @@
 {
   "home": [
+    "css/base/fonts.css",
     "css/base/tokens.css",
     "css/base/reset.css",
     "css/base/icons.css",
@@ -20,6 +21,7 @@
     "css/pages/home.css"
   ],
   "404": [
+    "css/base/fonts.css",
     "css/base/tokens.css",
     "css/base/reset.css",
     "css/base/icons.css",
@@ -31,6 +33,7 @@
     "css/pages/404.css"
   ],
   "matches": [
+    "css/base/fonts.css",
     "css/base/tokens.css",
     "css/base/reset.css",
     "css/base/icons.css",
@@ -50,6 +53,7 @@
     "css/pages/matches.css"
   ],
   "players": [
+    "css/base/fonts.css",
     "css/base/tokens.css",
     "css/base/reset.css",
     "css/base/icons.css",
@@ -65,6 +69,7 @@
     "css/pages/players.css"
   ],
   "statistics": [
+    "css/base/fonts.css",
     "css/base/tokens.css",
     "css/base/reset.css",
     "css/base/icons.css",
@@ -84,6 +89,7 @@
     "css/pages/statistics.css"
   ],
   "archive": [
+    "css/base/fonts.css",
     "css/base/tokens.css",
     "css/base/reset.css",
     "css/base/icons.css",
@@ -106,6 +112,7 @@
     "css/pages/archive.css"
   ],
   "search": [
+    "css/base/fonts.css",
     "css/base/tokens.css",
     "css/base/reset.css",
     "css/base/icons.css",
