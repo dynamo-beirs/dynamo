@@ -34,14 +34,13 @@
     <!-- Canonical -->
     <link rel="canonical" href="https://dynamo-beirs.github.io/dynamo/html/statistics.html">
 
-    <!-- DNS Preconnect -->
-    <link rel="preconnect" href="https://doc-0k-7g-sheets.googleusercontent.com">
+    <!-- Preconnect: Google Sheets data (fetch() is a CORS request, hence crossorigin) -->
+    <link rel="preconnect" href="https://docs.google.com" crossorigin>
+    <link rel="preconnect" href="https://doc-0k-7g-sheets.googleusercontent.com" crossorigin>
 
     <!-- Preload critical assets -->
-    <link rel="preload" href="/dynamo/css/layout/header.css" as="style">
 
     <!-- Favicon -->
-    <link rel="preload" href="/dynamo/img/logos/favicon/favicon.svg" as="image">
     <link rel="icon" href="/dynamo/img/logos/favicon/favicon.svg" type="image/svg+xml">
     <link rel="icon" type="image/png" href="/dynamo/img/logos/favicon/favicon-48x48.png" sizes="48x48">
     <link rel="icon" type="image/png" href="/dynamo/img/logos/favicon/favicon-32x32.png" sizes="32x32">
@@ -50,10 +49,19 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/dynamo/img/logos/favicon/apple-touch-icon.png">
     <link rel="manifest" href="/dynamo/img/logos/favicon/site.webmanifest">
 
-    <!-- Base styles -->
     <!-- Fonts (self-hosted Poppins, see css/base/fonts.css) -->
     <link rel="preload" href="/dynamo/fonts/poppins/poppins-latin-400.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/dynamo/fonts/poppins/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
+
+    <!-- Preload JS modules (import chain of this page) -->
+    <link rel="modulepreload" href="/dynamo/js/core/animations.js">
+    <link rel="modulepreload" href="/dynamo/js/core/helpers.js">
+    <link rel="modulepreload" href="/dynamo/js/components/player-table.js">
+    <link rel="modulepreload" href="/dynamo/js/services/data-service.js">
+    <link rel="modulepreload" href="/dynamo/js/services/fetch-csv.js">
+    <link rel="modulepreload" href="/dynamo/js/components/loader.js">
+    <link rel="modulepreload" href="/dynamo/js/components/dropdown.js">
+    <link rel="modulepreload" href="/dynamo/js/components/modals/modal-base.js">
 
     <!-- Styles: one bundle per page (sources: scripts/css-bundles.json, build: node scripts/build.mjs) -->
     <link rel="stylesheet" href="/dynamo/css/bundles/statistics.css">
