@@ -11,8 +11,7 @@ class StatModal extends ModalBase {
         super();
     }
 
-    async init() {
-        if (this.isInitialized) return;
+    async _load() {
         const placeholder = document.getElementById('stat-modal-placeholder');
         if (!placeholder) return;
 

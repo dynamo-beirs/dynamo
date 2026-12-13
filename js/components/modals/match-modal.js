@@ -15,8 +15,7 @@ class MatchModal extends ModalBase {
 
     /* Initialization */
 
-    async init() {
-        if (this.isInitialized) return;
+    async _load() {
 
         const placeholder = document.getElementById('match-modal-placeholder');
         if (!placeholder) return;
