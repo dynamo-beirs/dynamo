@@ -2053,6 +2053,52 @@ body {
     30% { opacity: 0.9; }
 }
 
+/* ==== css/components/update-notice.css ==== */
+/* components/UPDATE-NOTICE.CSS */
+
+/* Shown by services/fetch-csv.js when a background refresh found newer data */
+.data-update-notice {
+    position: fixed;
+    inset-inline: 1rem;
+    bottom: 1rem;
+    margin-inline: auto;
+    width: fit-content;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.75rem 0.6rem 1.1rem;
+    border-radius: var(--radius-pill);
+    background: var(--dark-gray);
+    color: var(--off-white);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    box-shadow: var(--shadow-medium);
+}
+
+.data-update-notice button {
+    font: inherit;
+    cursor: pointer;
+}
+
+.data-update-notice-reload {
+    padding: 0.35rem 0.9rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--dynamo-red);
+    color: #fff;
+    font-weight: 600;
+}
+
+.data-update-notice-close {
+    padding: 0.2rem 0.5rem;
+    border: 0;
+    background: none;
+    color: var(--light-gray);
+    font-size: 1.5rem;
+    line-height: 1;
+}
+
 /* ==== css/components/modals/modal-base.css ==== */
 /* components/modals/MODAL-BASE.CSS */
 
