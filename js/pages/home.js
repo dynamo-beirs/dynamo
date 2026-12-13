@@ -265,6 +265,11 @@ function renderErrorState() {
     document.getElementById('next-match-title').textContent = 'Geen wedstrijden gepland in de nabije toekomst.';
     document.getElementById('countdown').style.display      = 'none';
     document.getElementById('form-results').innerHTML       = '<p>Geen vorm beschikbaar.</p>';
+
+    // The sponsor block is static markup that setCountdownData() normally fills or hides;
+    // without match data it must not show a lone "Matchbalsponsor" label.
+    const sponsorBlock = document.getElementById('home-match-sponsor');
+    if (sponsorBlock) sponsorBlock.style.display = 'none';
 }
 
 /* Carousel */
