@@ -12,7 +12,7 @@ import { LineGraph } from '../components/line-graph.js';
 import { SHEET_URLS, parseCsv } from '../services/data-service.js';
 import { fetchCsvCached } from '../services/fetch-csv.js';
 import { FootballLoader } from '../components/loader.js';
-import { POSITION_CODE_MAP, MONTH_EN_TO_NL, parseGoalscorers, parseDate, resultToClass, resultToIcon, calcWinMargin, calcLossMargin } from '../core/helpers.js';
+import { POSITION_CODE_MAP, MONTH_EN_TO_NL, parseGoalscorers, parseDate, resultToClass, resultToIcon, calcWinMargin, calcLossMargin, getOpponent, formatName, getDynamoGoals, getOpponentGoals, goalsConcededByTeam } from '../core/helpers.js';
 import { PLAYER_TABLE_HEADER_HTML, sliceForTable, resetTableState, buildPlayerRow, appendTableToggle, bindSortableHeaders } from '../components/player-table.js';
 import { initDropdown, bindDropdownClose } from '../components/dropdown.js';
 import { animateMatchCards } from '../components/match-card.js';
@@ -622,37 +622,6 @@ function bindArchiveMatchClicks() {
 }
 
 /* Stat Card Interactions */
-
-function getOpponent(match) {
-    if (match.opponent) return match.opponent;
-    return match.isHome ? match.title.split(' vs ')[1] : match.title.split(' vs ')[0];
-}
-
-function formatName(name) {
-    return name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
-}
-
-function getDynamoGoals(match) {
-    const [a, b] = match.score.split('-').map(Number);
-    return match.isHome ? a : b;
-}
-
-function getOpponentGoals(match) {
-    const [a, b] = match.score.split('-').map(Number);
-    return match.isHome ? b : a;
-}
-
-function goalsConcededByTeam(matches) {
-    const map = {};
-    matches.forEach(m => {
-        const opp      = getOpponent(m);
-        const conceded = getOpponentGoals(m);
-        if (!isNaN(conceded)) map[opp] = (map[opp] || 0) + conceded;
-    });
-    return Object.entries(map)
-        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-        .map(([opp, count]) => ({ title: opp, badge: count }));
-}
 
 function setupStatCardInteractions() {
     if (statCardsBound || !window.statModal) return;

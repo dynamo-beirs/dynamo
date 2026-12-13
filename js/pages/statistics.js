@@ -9,7 +9,7 @@
 /* Imports */
 
 import { animateOnScroll } from '../core/animations.js';
-import { debounce } from '../core/helpers.js';
+import { debounce, getOpponent, formatName, getDynamoGoals, getOpponentGoals, goalsConcededByTeam } from '../core/helpers.js';
 import { PLAYER_TABLE_HEADER_HTML, sliceForTable, buildPlayerRow, appendTableToggle, bindSortableHeaders } from '../components/player-table.js';
 import { fetchTeamSeasonStats, fetchTeamAllTimeStats, fetchSeasonRecords, fetchSeasonPlayers, fetchAllTimePlayers, fetchCurrentSeasonMatches, fetchAllMatches } from '../services/data-service.js';
 import { FootballLoader } from '../components/loader.js';
@@ -304,37 +304,6 @@ function renderAllTimePlayers(sortBy = document.querySelector('#alltime-sort .se
 function setupStatCardInteractions() {
     setupSeasonStatCards();
     setupAllTimeStatCards();
-}
-
-function getOpponent(match) {
-    if (match.opponent) return match.opponent;
-    return match.isHome ? match.title.split(' vs ')[1] : match.title.split(' vs ')[0];
-}
-
-function formatName(name) {
-    return name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
-}
-
-// Score is stored as dynamo-opponent (home) or opponent-dynamo (away).
-function getDynamoGoals(match) {
-    const [a, b] = match.score.split('-').map(Number);
-    return match.isHome ? a : b;
-}
-function getOpponentGoals(match) {
-    const [a, b] = match.score.split('-').map(Number);
-    return match.isHome ? b : a;
-}
-
-function goalsConcededByTeam(matches) {
-    const map = {};
-    matches.forEach(m => {
-        const opp      = getOpponent(m);
-        const conceded = getOpponentGoals(m);
-        if (!isNaN(conceded)) map[opp] = (map[opp] || 0) + conceded;
-    });
-    return Object.entries(map)
-        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-        .map(([opp, count]) => ({ title: opp, badge: count }));
 }
 
 function setupSeasonStatCards() {
