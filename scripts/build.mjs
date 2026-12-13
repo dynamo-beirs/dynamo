@@ -3,7 +3,8 @@
  * scripts/build.mjs — tiny build step (no dependencies, Node 18+)
  *
  *   node scripts/build.mjs            build css/bundles/*.css from scripts/css-bundles.json
- *   node scripts/build.mjs --check    exit 1 if a bundle is out of date (does not write)
+ *                                     and inline the header partial into every page
+ *   node scripts/build.mjs --check    exit 1 if a bundle/page is out of date (does not write)
  *   node scripts/build.mjs --sitemap  also set <lastmod> in sitemap.xml to today (Europe/Brussels)
  *
  * Each page loads ONE stylesheet (css/bundles/<page>.css) instead of 13-20 separate files.
@@ -11,6 +12,13 @@
  * The files are concatenated in the listed order, so the cascade is identical to
  * loading them one by one. The GitHub Action in .github/workflows/build.yml runs this
  * on every push to master and commits the result.
+ *
+ * The header (html/layout/header.html) is inlined between
+ *   <!-- partial:header --> ... <!-- /partial:header -->
+ * markers in each page, so it is in the first paint instead of being fetched by JS.
+ * Edit the partial, never the generated block inside a page. The footer is NOT inlined
+ * (it sits below the fold; inlining would add ~8 KB gzip to every page for no visible gain).
+ * To inline it too, add 'footer' to INLINE_PARTIALS and wrap its placeholder in markers.
  */
 
 import fs from 'node:fs';
@@ -62,6 +70,70 @@ for (const [name, files] of Object.entries(manifest)) {
     console.log(`wrote ${OUT_DIR}/${name}.css (${files.length} files, ${(output.length / 1024).toFixed(1)} KB)`);
 }
 
+/* ---- Inline partials -------------------------------------------------- */
+
+const INLINE_PARTIALS = ['header'];
+
+function listPages() {
+    const pages = ['index.html', '404.html'];
+    for (const f of fs.readdirSync(path.join(ROOT, 'html'))) {
+        if (f.endsWith('.html')) pages.push(`html/${f}`);
+    }
+    return pages.filter(p => fs.existsSync(path.join(ROOT, p)));
+}
+
+/* "index.html" -> "home", "html/players.html" -> "players", "404.html" -> null */
+function navKey(page) {
+    if (page === 'index.html') return 'home';
+    const m = page.match(/^html\/([^/]+)\.html$/);
+    return m ? m[1] : null;
+}
+
+/* Mark the current page's nav link active up front (header.js does it again, harmlessly). */
+function markActive(html, key) {
+    if (!key) return html;
+    return html.replace(/<a\b[^>]*\bdata-page="([^"]+)"[^>]*>/g, (tag, k) => {
+        if (k !== key || /\bnav-link\b[^"]*\bactive\b/.test(tag)) return tag;
+        return tag.replace(/class="([^"]*\bnav-link\b[^"]*)"/, 'class="$1 active"');
+    });
+}
+
+function readPartial(name) {
+    const file = path.join(ROOT, 'html', 'layout', `${name}.html`);
+    return fs.readFileSync(file, 'utf8').replace(/^﻿/, '').replace(/\r\n/g, '\n').trim();
+}
+
+for (const page of listPages()) {
+    const file = path.join(ROOT, page);
+    const original = fs.readFileSync(file, 'utf8');
+    let html = original;
+
+    for (const name of INLINE_PARTIALS) {
+        const open = `<!-- partial:${name} -->`;
+        const close = `<!-- /partial:${name} -->`;
+        const placeholder = `<div id="${name}-placeholder"></div>`;
+        const marked = new RegExp(`${open}[\\s\\S]*?${close}`);
+
+        let body = readPartial(name);
+        if (name === 'header') body = markActive(body, navKey(page));
+        const block = `${open}\n${body}\n${close}`;
+
+        if (marked.test(html)) html = html.replace(marked, () => block);
+        else if (html.includes(placeholder)) html = html.replace(placeholder, () => block);
+        else throw new Error(`${page}: no ${name} placeholder or partial markers found`);
+    }
+
+    if (html === original) continue;
+    if (args.has('--check')) {
+        console.error(`out of date: ${page}`);
+        outOfDate++;
+        continue;
+    }
+    fs.writeFileSync(file, html);
+    written++;
+    console.log(`inlined ${INLINE_PARTIALS.join(', ')} into ${page}`);
+}
+
 if (args.has('--sitemap')) {
     const sitemapPath = path.join(ROOT, 'sitemap.xml');
     const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Brussels' }).format(new Date());  // yyyy-mm-dd
@@ -75,7 +147,7 @@ if (args.has('--sitemap')) {
 
 if (args.has('--check')) {
     if (outOfDate) { console.error('Run: node scripts/build.mjs'); process.exit(1); }
-    console.log('CSS bundles are up to date.');
+    console.log('CSS bundles and inlined partials are up to date.');
 } else if (!written) {
-    console.log('CSS bundles already up to date.');
+    console.log('Everything already up to date.');
 }
