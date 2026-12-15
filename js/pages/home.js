@@ -11,83 +11,117 @@ import { animateOnScroll, setupSmoothScrolling } from '../core/animations.js';
 import { initCountdown, setCountdownData } from '../components/countdown.js';
 import { renderForm } from '../components/form-strip.js';
 import { fetchCurrentSeasonMatches, fetchTeamSeasonStats, fetchAllMatches, fetchSeasonPlayers } from '../services/data-service.js';
+
 /* Animation Elements Registry */
 
-const animationElements = [
+// Static content: revealed immediately, no data needed.
+const staticAnimationElements = [
     { selector: '.hero',                containerSelector: null },
     { selector: '.carousel-container',  containerSelector: null },
-    { selector: '.stat-card',           containerSelector: 'section' },
     { selector: '.contact-card',        containerSelector: 'section' },
-    { selector: '.countdown-block',     containerSelector: null },
-    { selector: '#home-match-sponsor',  containerSelector: null },
     { selector: '.cta-section',         containerSelector: null },
-    { selector: '.form-result',         containerSelector: null },
     { selector: '.map-container',       containerSelector: null },
     { selector: '.section-title',       containerSelector: 'section' },
     { selector: '.section-subtitle',    containerSelector: 'section' },
-    { selector: '.upcoming-match-name', containerSelector: null },
     { selector: '.form-description',    containerSelector: null }
+];
+
+// Data-driven content: revealed once its own data has arrived, so visitors
+// never see placeholder zeros or "laden..." text fade in.
+const matchAnimationElements = [
+    { selector: '.countdown-block',     containerSelector: null },
+    { selector: '#home-match-sponsor',  containerSelector: null },
+    { selector: '.upcoming-match-name', containerSelector: null },
+    { selector: '.form-result',         containerSelector: null }
+];
+
+const statAnimationElements = [
+    { selector: '.stat-card',           containerSelector: 'section' }
 ];
 
 /* Page Initialization */
 
-document.addEventListener('DOMContentLoaded', async () => {
-    await loadPageData();
-
-    initCountdown();
+// The match and stat modals load their own partials (see modals/*.js),
+// so nothing here waits on them either.
+document.addEventListener('DOMContentLoaded', () => {
+    // Everything below needs no data, so it starts right away.
     initCarousel();
     setupSmoothScrolling();
 
-    if (window.matchModal?.init) {
-        await window.matchModal.init();
-    }
-
-    // Trigger initial hero entrance animation
     const hero = document.querySelector('.hero');
     if (hero) hero.classList.add('animate-in');
 
-    animateOnScroll(animationElements);
+    animateOnScroll(staticAnimationElements);
+
+    // Data loads in the background and fills in the placeholders.
+    loadMatches();
+    loadTeamStats();
 });
 
 /* Data Loading */
 
 let currentSeasonData = null;
-let currentPlayersData = null;
+let playersPromise    = null;
 
-async function loadPageData() {
-    try {
-        await Promise.all([
-            loadMatches(),
-            loadTeamStats()
-        ]);
-
-        // Setup the interactive stat cards after data is loaded
-        setupStatCardInteractions();
-    } catch (error) {
-        console.error('Error fetching page data:', error);
-        renderErrorState();
+// Players are only needed when the "Doelpunten" card is opened.
+// The underlying CSV is the current-season sheet that is already cached,
+// so this resolves without a new network request.
+function getSeasonPlayers() {
+    if (!playersPromise) {
+        playersPromise = fetchSeasonPlayers().catch(error => {
+            playersPromise = null;
+            throw error;
+        });
     }
+    return playersPromise;
 }
 
 async function loadMatches() {
     try {
-        const [currentSeason, searchMatches, players] = await Promise.all([
-            fetchCurrentSeasonMatches(),
-            fetchAllMatches(),
-            fetchSeasonPlayers()
-        ]);
-
+        const currentSeason = await fetchCurrentSeasonMatches();
         currentSeasonData = currentSeason;
-        currentPlayersData = players;
 
         setCountdownData(currentSeason.upcoming);
-        const playedMatches = searchMatches.filter(m => m.result && m.score);
-        const last5Matches = playedMatches.slice(0, 5).reverse();
-        renderForm(last5Matches);
+        initCountdown();
+        setupStatCardInteractions();
 
+        await renderRecentForm(currentSeason.past);
     } catch (error) {
         console.error('Error fetching matches:', error);
         renderErrorState();
+    } finally {
+        animateOnScroll(matchAnimationElements);
+    }
+}
+
+/**
+ * Renders the last 5 played matches. The current season normally has enough
+ * results; only at the start of a season (fewer than 5) the full match
+ * history is fetched to fill the strip.
+ */
+async function renderRecentForm(pastMatches) {
+    const FORM_LENGTH = 5;
+    const played      = pastMatches.filter(m => m.result && m.score);
+
+    // `past` is sorted oldest -> newest, which is the display order.
+    renderForm(played.slice(-FORM_LENGTH));
+    animateOnScroll(matchAnimationElements);
+
+    if (played.length >= FORM_LENGTH) return;
+
+    try {
+        const allMatches = await fetchAllMatches();               // newest first
+        const last5      = allMatches.filter(m => m.result && m.score).slice(0, FORM_LENGTH).reverse();
+
+        if (last5.length > played.length) {
+            renderForm(last5);
+            animateOnScroll(matchAnimationElements);
+        }
+    } catch (error) {
+        console.error('Error fetching match history for form:', error);
+        if (played.length === 0) {
+            document.getElementById('form-results').innerHTML = '<p>Geen vorm beschikbaar.</p>';
+        }
     }
 }
 
@@ -98,11 +132,13 @@ async function loadTeamStats() {
     } catch (error) {
         console.error('Error loading team season stats:', error);
         renderTeamStats({});
+    } finally {
+        animateOnScroll(statAnimationElements);
     }
 }
 
 function setupStatCardInteractions() {
-    if (!currentSeasonData || !currentPlayersData || !window.statModal) return;
+    if (!currentSeasonData) return;
 
     const pastMatches = currentSeasonData.past;
     const cards = document.querySelectorAll('.stat-card');
@@ -122,7 +158,7 @@ function setupStatCardInteractions() {
             .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
             .map(([opp, count]) => ({ title: opp, badge: `${count}x` }));
 
-        window.statModal.show({
+        window.statModal?.show({
             title: 'Tegenstanders',
             headerIconHtml: '<i class="icon-handshake-solid"></i>',
             theme: 'var(--dark-blue)',
@@ -147,7 +183,7 @@ function setupStatCardInteractions() {
                 title: getOpponent(m), subtitle: m.dateTime.displayDate, badge: m.score
             }));
     
-            window.statModal.show({
+            window.statModal?.show({
                 title: 'Overwinningen',
                 headerIconHtml: '<div class="result-icon win"><i class="icon-check-solid"></i></div>',
                 theme: 'var(--light-green)',
@@ -156,8 +192,15 @@ function setupStatCardInteractions() {
         });
 
     // 3. Doelpunten
-    cards[2]?.addEventListener('click', () => {
-        const scorers = currentPlayersData.filter(p => p.goals > 0).sort((a, b) => b.goals - a.goals);
+    cards[2]?.addEventListener('click', async () => {
+        let players = [];
+        try {
+            players = await getSeasonPlayers();
+        } catch (error) {
+            console.error('Error loading season players:', error);
+        }
+
+        const scorers = players.filter(p => p.goals > 0).sort((a, b) => b.goals - a.goals);
 
         const formatName = (name) => {
             return name.toLowerCase().replace(/\b\w/g, char => char.toUpperCase());
@@ -168,7 +211,7 @@ function setupStatCardInteractions() {
             badge: p.goals
         }));
 
-        window.statModal.show({
+        window.statModal?.show({
             title: 'Doelpunten',
             headerIconHtml: '<i class="icon-futbol-solid"></i>',
             theme: 'var(--dynamo-red)',
@@ -198,7 +241,7 @@ function setupStatCardInteractions() {
             title: getOpponent(m), subtitle: m.dateTime.displayDate, badge: m.score
         }));
 
-        window.statModal.show({
+        window.statModal?.show({
             title: 'Clean sheets',
             headerIconHtml: '<i class="icon-shield-halved-solid"></i>',
             theme: 'var(--golden-yellow)',
@@ -216,11 +259,17 @@ function renderTeamStats(stats) {
     document.getElementById('team-clean-sheets').textContent   = stats.cleanSheets    || 0;
 }
 
+// Match-related placeholders only. Team stats have their own fallback in
+// loadTeamStats(), so a failing match sheet no longer resets loaded stats to 0.
 function renderErrorState() {
     document.getElementById('next-match-title').textContent = 'Geen wedstrijden gepland in de nabije toekomst.';
     document.getElementById('countdown').style.display      = 'none';
     document.getElementById('form-results').innerHTML       = '<p>Geen vorm beschikbaar.</p>';
-    renderTeamStats({});
+
+    // The sponsor block is static markup that setCountdownData() normally fills or hides;
+    // without match data it must not show a lone "Matchbalsponsor" label.
+    const sponsorBlock = document.getElementById('home-match-sponsor');
+    if (sponsorBlock) sponsorBlock.style.display = 'none';
 }
 
 /* Carousel */
@@ -305,20 +354,71 @@ function initCarousel() {
         isTransitioning = false;
     });
 
-    // Auto-play controls
-    function startAutoPlay()  { autoPlayInterval = setInterval(() => goToSlide(currentIndex + 1), 4000); }
-    function resetAutoPlay()  { clearInterval(autoPlayInterval); startAutoPlay(); }
+    // Auto-play controls (always clear first so intervals can never stack)
+    function startAutoPlay() {
+        clearInterval(autoPlayInterval);
+        autoPlayInterval = setInterval(() => goToSlide(currentIndex + 1), 4000);
+    }
+    function resetAutoPlay() { startAutoPlay(); }
 
     nextBtn.addEventListener('click', () => { nextSlide(); resetAutoPlay(); });
     prevBtn.addEventListener('click', () => { prevSlide(); resetAutoPlay(); });
 
     // Touch / Swipe support
-    let touchStartX = 0, touchStartY = 0, isDragging = false;
-    let prevTranslate = 0, currentTranslate = 0, startTime = 0;
+    const SWIPE_DISTANCE   = 50;   // px: a slow swipe must travel this far
+    const FLICK_DISTANCE   = 20;   // px: a quick flick may be shorter...
+    const FLICK_MAX_TIME   = 250;  // ms: ...if it is this fast
+    const INTENT_THRESHOLD = 8;    // px: movement needed to decide horizontal vs vertical
 
-    function touchStart(e) { /* ... */ }
-    function touchMove(e)  { /* ... */ }
-    function touchEnd(e)   { /* ... */ }
+    let touchStartX = 0, touchStartY = 0, touchStartTime = 0;
+    let isDragging = false;
+    let isHorizontal = null;       // null until the gesture direction is known
+
+    function touchStart(e) {
+        if (e.touches.length !== 1) return;
+
+        touchStartX    = e.touches[0].clientX;
+        touchStartY    = e.touches[0].clientY;
+        touchStartTime = Date.now();
+        isDragging     = true;
+        isHorizontal   = null;
+
+        clearInterval(autoPlayInterval);
+    }
+
+    function touchMove(e) {
+        if (!isDragging) return;
+
+        const dx = e.touches[0].clientX - touchStartX;
+        const dy = e.touches[0].clientY - touchStartY;
+
+        if (isHorizontal === null && (Math.abs(dx) > INTENT_THRESHOLD || Math.abs(dy) > INTENT_THRESHOLD)) {
+            isHorizontal = Math.abs(dx) > Math.abs(dy);
+        }
+
+        // Keep the page from scrolling sideways while the user swipes the carousel.
+        if (isHorizontal && e.cancelable) e.preventDefault();
+    }
+
+    function touchEnd(e) {
+        if (!isDragging) return;
+        isDragging = false;
+
+        const touch = e.changedTouches && e.changedTouches[0];
+        if (e.type === 'touchend' && touch && isHorizontal) {
+            const dx      = touch.clientX - touchStartX;
+            const elapsed = Date.now() - touchStartTime;
+            const isSwipe = Math.abs(dx) > SWIPE_DISTANCE
+                || (Math.abs(dx) > FLICK_DISTANCE && elapsed < FLICK_MAX_TIME);
+
+            if (isSwipe) {
+                if (dx < 0) nextSlide();
+                else        prevSlide();
+            }
+        }
+
+        startAutoPlay();
+    }
 
     // Event listeners for touch
     container.addEventListener('touchstart',  touchStart,  { passive: true });
@@ -326,8 +426,23 @@ function initCarousel() {
     container.addEventListener('touchend',    touchEnd,    { passive: true });
     container.addEventListener('touchcancel', touchEnd,    { passive: true });
 
-    // Keyboard navigation
-    document.addEventListener('keydown', e => { /* ... */ });
+    // Keyboard navigation (left/right arrows while the carousel is on screen)
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (document.body.classList.contains('modal-open')) return;
+
+        const target = e.target;
+        if (target instanceof HTMLElement
+            && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+
+        const rect = container.getBoundingClientRect();
+        if (rect.bottom <= 0 || rect.top >= window.innerHeight) return;
+
+        if (e.key === 'ArrowRight') nextSlide();
+        else                        prevSlide();
+        resetAutoPlay();
+    });
 
     // Pause autoplay on hover
     container.addEventListener('mouseenter', () => clearInterval(autoPlayInterval));

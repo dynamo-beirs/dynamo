@@ -15,6 +15,7 @@
     display: flex;
     justify-content: center;
     gap: 0.8rem;
+    min-height: 51px; /* reserves the row before the results are rendered (no layout shift) */
 }
 
 .form-result {

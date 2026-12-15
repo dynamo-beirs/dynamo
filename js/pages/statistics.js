@@ -9,7 +9,7 @@
 /* Imports */
 
 import { animateOnScroll } from '../core/animations.js';
-import { debounce } from '../core/helpers.js';
+import { debounce, getOpponent, formatName, getDynamoGoals, getOpponentGoals, goalsConcededByTeam } from '../core/helpers.js';
 import { PLAYER_TABLE_HEADER_HTML, sliceForTable, buildPlayerRow, appendTableToggle, bindSortableHeaders } from '../components/player-table.js';
 import { fetchTeamSeasonStats, fetchTeamAllTimeStats, fetchSeasonRecords, fetchSeasonPlayers, fetchAllTimePlayers, fetchCurrentSeasonMatches, fetchAllMatches } from '../services/data-service.js';
 import { FootballLoader } from '../components/loader.js';
@@ -68,9 +68,10 @@ document.addEventListener('DOMContentLoaded', () => {
 async function loadStats() {
     isLoading = true;
 
+    // One floating loader (out of the layout flow); the stat blocks below keep their
+    // space while loading (.is-loading), so nothing moves when the data arrives.
     const loaders = [
-        { id: 'team-season-loading',          text: 'Teamstatistieken worden geladen ...' },
-        { id: 'team-season-detailed-loading', text: 'Teamstatistieken worden geladen ...' }
+        { id: 'team-season-loading', text: 'Teamstatistieken worden geladen ...' }
     ];
     const errorIds   = ['team-season-error', 'team-season-detailed-error'];
     const contentIds = ['team-season-grid', 'team-season-detailed-stats'];
@@ -84,7 +85,7 @@ async function loadStats() {
     });
 
     errorIds.forEach(id => document.getElementById(id)?.classList.add('hidden'));
-    contentIds.forEach(id => document.getElementById(id)?.classList.add('hidden'));
+    contentIds.forEach(id => document.getElementById(id)?.classList.add('is-loading'));
 
     const teamPlayerToggle    = document.getElementById('team-player-toggle');
     const seasonAlltimeToggle = document.getElementById('season-alltime-toggle');
@@ -137,11 +138,17 @@ async function loadStats() {
         });
 
         loaders.forEach(({ id }) => document.getElementById(id)?.classList.add('hidden'));
-        contentIds.forEach(id => document.getElementById(id)?.classList.remove('hidden'));
+        contentIds.forEach(id => document.getElementById(id)?.classList.remove('is-loading'));
     } catch (error) {
         console.error('Error initializing statistics:', error);
 
         loaders.forEach(({ id }) => document.getElementById(id)?.classList.add('hidden'));
+        // Nothing to show: collapse the reserved space so only the error message remains
+        contentIds.forEach(id => {
+            const el = document.getElementById(id);
+            el?.classList.remove('is-loading');
+            el?.classList.add('hidden');
+        });
         errorIds.forEach(id => {
             FootballLoader.showError(id, 'Teamstatistieken konden niet worden geladen. Probeer opnieuw.');
         });
@@ -304,37 +311,6 @@ function renderAllTimePlayers(sortBy = document.querySelector('#alltime-sort .se
 function setupStatCardInteractions() {
     setupSeasonStatCards();
     setupAllTimeStatCards();
-}
-
-function getOpponent(match) {
-    if (match.opponent) return match.opponent;
-    return match.isHome ? match.title.split(' vs ')[1] : match.title.split(' vs ')[0];
-}
-
-function formatName(name) {
-    return name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
-}
-
-// Score is stored as dynamo-opponent (home) or opponent-dynamo (away).
-function getDynamoGoals(match) {
-    const [a, b] = match.score.split('-').map(Number);
-    return match.isHome ? a : b;
-}
-function getOpponentGoals(match) {
-    const [a, b] = match.score.split('-').map(Number);
-    return match.isHome ? b : a;
-}
-
-function goalsConcededByTeam(matches) {
-    const map = {};
-    matches.forEach(m => {
-        const opp      = getOpponent(m);
-        const conceded = getOpponentGoals(m);
-        if (!isNaN(conceded)) map[opp] = (map[opp] || 0) + conceded;
-    });
-    return Object.entries(map)
-        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-        .map(([opp, count]) => ({ title: opp, badge: count }));
 }
 
 function setupSeasonStatCards() {

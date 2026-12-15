@@ -104,6 +104,9 @@ async function loadMatches() {
         if (loaderEl) loaderEl.classList.add('hidden');
         FootballLoader.showError(errorId, 'Wedstrijden konden niet worden geladen. Probeer opnieuw.');
 
+        // Nothing will be rendered: release the room reserved for the fixtures (see matches.css)
+        document.getElementById('upcoming-matches-grid')?.classList.add('load-failed');
+
         const titleEl     = document.getElementById('next-match-title');
         const countdownEl = document.getElementById('countdown');
         if (titleEl && countdownEl) {

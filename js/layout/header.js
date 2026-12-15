@@ -13,6 +13,17 @@ document.addEventListener('DOMContentLoaded', () => {
 /* Header Loading */
 
 async function initHeader() {
+    // Normal case: scripts/build.mjs has already inlined the header into the page,
+    // so there is nothing to fetch, only the interactions to attach.
+    if (document.getElementById('header')) {
+        setActiveNavLink();
+        initMobileMenu();
+        initScrollProgress();
+        initScrollEffect();
+        return;
+    }
+
+    // Fallback (a page that was not built): load the partial at runtime.
     const headerPath = '/dynamo/html/layout/header.html';
 
     try {

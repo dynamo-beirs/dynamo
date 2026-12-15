@@ -11,7 +11,27 @@ export class ModalBase {
         this.modal         = null;
         this.isInitialized = false;
         this.originEl      = null;
+        this._initPromise  = null;
     }
+
+    /* Initialization
+       Subclasses implement _load() (fetch the partial, bind events, set isInitialized).
+       init() is safe to call any number of times, also concurrently (the modal modules
+       init themselves on DOMContentLoaded and page scripts may call init() as well):
+       all callers share a single load instead of fetching the partial twice. */
+
+    init() {
+        if (this.isInitialized) return Promise.resolve();
+
+        if (!this._initPromise) {
+            this._initPromise = this._load().finally(() => {
+                if (!this.isInitialized) this._initPromise = null;   // allow a retry after a failure
+            });
+        }
+        return this._initPromise;
+    }
+
+    async _load() {}
 
     /* Shared Event Binding */
 

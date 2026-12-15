@@ -16,8 +16,7 @@ class PlayerModal extends ModalBase {
 
     /* Initialization */
 
-    async init() {
-        if (this.isInitialized) return;
+    async _load() {
 
         try {
             const response  = await fetch('/dynamo/html/components/modals/player-modal.html');

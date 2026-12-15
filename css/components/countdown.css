@@ -58,6 +58,7 @@
 
 /* Match Sponsor Block */
 .match-sponsor-block {
+    display: none; /* shown by countdown.js only when the next match has a sponsor (no empty label, no layout shift) */
     margin: 1rem 0;
     text-align: center;
     pointer-events: none;

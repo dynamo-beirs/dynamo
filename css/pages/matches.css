@@ -266,3 +266,8 @@
         padding: 0.2rem 0.4rem;
     }
 }
+/* Layout shift guard: room for the fixtures until they are rendered, so the sections
+   below do not jump into view. :empty stops matching as soon as a card is inserted. */
+#upcoming-matches-grid:empty:not(.load-failed) {
+    min-height: 340px;
+}
