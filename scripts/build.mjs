@@ -13,6 +13,11 @@
  * loading them one by one. The GitHub Action in .github/workflows/build.yml runs this
  * on every push to master and commits the result.
  *
+ * Early data requests (scripts/early-csv.json): a tiny inline script in <head> starts the
+ * Google Sheets requests a page needs while the HTML is still being parsed, instead of after
+ * all modules have loaded, but only when the localStorage cache cannot serve the data
+ * (see js/services/fetch-csv.js; keep CACHE_PREFIX / MAX_STALE below in sync with it).
+ *
  * The header (html/layout/header.html) is inlined between
  *   <!-- partial:header --> ... <!-- /partial:header -->
  * markers in each page, so it is in the first paint instead of being fetched by JS.
@@ -23,7 +28,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT      = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MANIFEST  = path.join(ROOT, 'scripts', 'css-bundles.json');
@@ -103,6 +108,40 @@ function readPartial(name) {
     return fs.readFileSync(file, 'utf8').replace(/^﻿/, '').replace(/\r\n/g, '\n').trim();
 }
 
+/* ---- Early CSV requests ------------------------------------------------ */
+
+const EARLY_CSV = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'early-csv.json'), 'utf8'));
+globalThis.window ??= {};   // data-service.js reads window.gsap at import time; only SHEET_URLS is used here
+const { SHEET_URLS } = await import(pathToFileURL(path.join(ROOT, 'js', 'services', 'data-service.js')).href);
+const CACHE_PREFIX = 'dynamo:csv:v1:';      // = fetch-csv.js
+const MAX_STALE_MS = 24 * 60 * 60 * 1000;   // = fetch-csv.js
+
+function earlyCsvBlock(page) {
+    const keys = EARLY_CSV[navKey(page)];
+    if (!keys) return null;
+    const urls = keys.map(k => {
+        if (!SHEET_URLS[k]) throw new Error(`early-csv.json: unknown sheet "${k}" for ${page}`);
+        return SHEET_URLS[k];
+    });
+    // Only preload what the cache cannot serve (missing or older than MAX_STALE); `fetch()` later
+    // reuses the response (same URL, anonymous CORS = fetch's default for a cross-origin URL).
+    const script = `(function(){try{var n=Date.now();${JSON.stringify(urls)}.forEach(function(u){` +
+        `var e=null;try{e=JSON.parse(localStorage.getItem('${CACHE_PREFIX}'+u))}catch(x){}` +
+        `if(e&&n-e.timestamp<${MAX_STALE_MS})return;` +
+        `var l=document.createElement('link');l.rel='preload';l.as='fetch';l.crossOrigin='anonymous';l.href=u;document.head.appendChild(l)})}catch(x){}})();`;
+    return `<!-- build:early-csv -->\n    <script>${script}</script>\n    <!-- /build:early-csv -->`;
+}
+
+function applyEarlyCsv(html, page) {
+    const marked = /[ \t]*<!-- build:early-csv -->[\s\S]*?<!-- \/build:early-csv -->\n?/;
+    const block = earlyCsvBlock(page);
+    html = html.replace(marked, '');
+    if (!block) return html;
+    const anchor = /([ \t]*<link rel="preconnect" href="https:\/\/doc-0k-7g-sheets\.googleusercontent\.com"[^>]*>\n)/;
+    if (!anchor.test(html)) throw new Error(`${page}: preconnect anchor for early-csv not found`);
+    return html.replace(anchor, (m) => `${m}    ${block}\n`);
+}
+
 for (const page of listPages()) {
     const file = path.join(ROOT, page);
     const original = fs.readFileSync(file, 'utf8');
@@ -123,6 +162,8 @@ for (const page of listPages()) {
         else throw new Error(`${page}: no ${name} placeholder or partial markers found`);
     }
 
+    html = applyEarlyCsv(html, page);
+
     if (html === original) continue;
     if (args.has('--check')) {
         console.error(`out of date: ${page}`);
@@ -131,7 +172,7 @@ for (const page of listPages()) {
     }
     fs.writeFileSync(file, html);
     written++;
-    console.log(`inlined ${INLINE_PARTIALS.join(', ')} into ${page}`);
+    console.log(`updated ${page}`);
 }
 
 if (args.has('--sitemap')) {

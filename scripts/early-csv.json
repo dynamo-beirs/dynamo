@@ -1,0 +1,7 @@
+{
+  "matches":    ["currentSeason", "searchAll"],
+  "statistics": ["teamSeasonStats", "teamAllTime", "seasonRecords", "currentSeason", "allTimePlayers"],
+  "players":    ["currentSeason"],
+  "search":     ["searchAll"],
+  "archive":    ["seasonRecords"]
+}

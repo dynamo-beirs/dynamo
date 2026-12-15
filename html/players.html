@@ -37,6 +37,9 @@
     <!-- Preconnect: Google Sheets data (fetch() is a CORS request, hence crossorigin) -->
     <link rel="preconnect" href="https://docs.google.com" crossorigin>
     <link rel="preconnect" href="https://doc-0k-7g-sheets.googleusercontent.com" crossorigin>
+    <!-- build:early-csv -->
+    <script>(function(){try{var n=Date.now();["https://docs.google.com/spreadsheets/d/e/2PACX-1vQRCgon0xh9NuQ87NgqQzBNPCEmmZWcC_jrulRhLwmrudf5UQ2QBRA28F1qmWB9L5xP9uZ8-ct2aqfR/pub?gid=227845182&single=true&output=csv"].forEach(function(u){var e=null;try{e=JSON.parse(localStorage.getItem('dynamo:csv:v1:'+u))}catch(x){}if(e&&n-e.timestamp<86400000)return;var l=document.createElement('link');l.rel='preload';l.as='fetch';l.crossOrigin='anonymous';l.href=u;document.head.appendChild(l)})}catch(x){}})();</script>
+    <!-- /build:early-csv -->
 
     <!-- Preload critical assets -->
 
