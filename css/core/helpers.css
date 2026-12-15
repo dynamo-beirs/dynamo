@@ -5,6 +5,12 @@
     display: none !important;
 }
 
+/* Invisible but still takes its space: use while content loads, so nothing shifts when it appears */
+.is-loading,
+.is-loading * {
+    visibility: hidden !important; /* children may set visibility themselves (scroll-reveal) */
+}
+
 /* Accessibility */
 .sr-only {
     position: absolute;

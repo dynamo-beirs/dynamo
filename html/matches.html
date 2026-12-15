@@ -204,7 +204,7 @@
     </section>
 
     <!-- Global Loading & Error -->
-    <div id="matches-global-loader" class="loader hidden"></div>
+    <div id="matches-global-loader" class="loader loader-floating hidden" role="status"></div>
     <div id="matches-error" class="error-message hidden"></div>
 
     <!-- Next Match Countdown -->
@@ -258,9 +258,7 @@
     <section class="fixtures-section">
         <div class="container">
             <h2 class="section-title">Komende wedstrijden</h2>
-            <div class="matches-grid" id="upcoming-matches-grid">
-                <!-- Dynamic insertion of upcoming games -->
-            </div>
+            <div class="matches-grid" id="upcoming-matches-grid"></div><!-- filled by js/pages/matches.js (must stay empty: see :empty in matches.css) -->
         </div>
     </section>
 

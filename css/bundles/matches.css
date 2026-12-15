@@ -551,6 +551,12 @@ input, button, textarea, select {
     display: none !important;
 }
 
+/* Invisible but still takes its space: use while content loads, so nothing shifts when it appears */
+.is-loading,
+.is-loading * {
+    visibility: hidden !important; /* children may set visibility themselves (scroll-reveal) */
+}
+
 /* Accessibility */
 .sr-only {
     position: absolute;
@@ -1505,6 +1511,7 @@ body {
 
 /* Match Sponsor Block */
 .match-sponsor-block {
+    display: none; /* shown by countdown.js only when the next match has a sponsor (no empty label, no layout shift) */
     margin: 1rem 0;
     text-align: center;
     pointer-events: none;
@@ -1604,6 +1611,7 @@ body {
     display: flex;
     justify-content: center;
     gap: 0.8rem;
+    min-height: 51px; /* reserves the row before the results are rendered (no layout shift) */
 }
 
 .form-result {
@@ -2051,6 +2059,36 @@ body {
 @keyframes pulse {
     0%, 100% { opacity: 0.1; }
     30% { opacity: 0.9; }
+}
+/* Floating Loader
+   Out of the document flow, so showing and hiding it never shifts the content around it
+   (layout shift). Used on the data pages whose content is filled in after a fetch. */
+.loader.loader-floating {
+    position: fixed;
+    inset-inline: 1rem;
+    bottom: 1.25rem;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: fit-content;
+    margin: 0 auto;
+    padding: 0.55rem 1.1rem 0.55rem 0.9rem;
+    border-radius: var(--radius-pill);
+    background: var(--off-white);
+    box-shadow: var(--shadow-medium);
+    pointer-events: none;
+}
+
+.loader.loader-floating .loader-text {
+    order: 2;
+    margin: 0;
+    font-size: var(--text-sm);
+}
+
+.loader.loader-floating .football-loader svg {
+    width: 28px;
+    height: 28px;
 }
 
 /* ==== css/components/update-notice.css ==== */
@@ -2953,4 +2991,9 @@ body.modal-open {
     .timeline-item small {
         padding: 0.2rem 0.4rem;
     }
+}
+/* Layout shift guard: room for the fixtures until they are rendered, so the sections
+   below do not jump into view. :empty stops matching as soon as a card is inserted. */
+#upcoming-matches-grid:empty:not(.load-failed) {
+    min-height: 340px;
 }

@@ -210,7 +210,7 @@
                     <div class="toggle-button-container">
                         <div class="toggle-button">
                             <div class="toggle-track" id="team-player-toggle-btn">
-                                <input type="checkbox" class="checkbox" id="team-player-toggle" />
+                                <input type="checkbox" class="checkbox" id="team-player-toggle" aria-label="Weergave: team of speler" />
                                 <div class="knob"></div>
                                 <div class="btn-bg"></div>
                             </div>
@@ -223,7 +223,7 @@
                     <div class="toggle-button-container">
                         <div class="toggle-button">
                             <div class="toggle-track" id="season-alltime-toggle-btn">
-                                <input type="checkbox" class="checkbox" id="season-alltime-toggle" />
+                                <input type="checkbox" class="checkbox" id="season-alltime-toggle" aria-label="Periode: seizoen of all-time" />
                                 <div class="knob"></div>
                                 <div class="btn-bg"></div>
                             </div>
@@ -239,7 +239,7 @@
     <section class="stats-section" id="team-season-stats">
         <div class="container">
             <h2 class="section-title" id="team-season-title">Seizoensoverzicht ...</h2>
-            <div id="team-season-loading" class="loader hidden"></div>
+            <div id="team-season-loading" class="loader loader-floating hidden" role="status"></div>
             <div id="team-season-error" class="error-message hidden"></div>
 
             <div class="stats-grid" id="team-season-grid">

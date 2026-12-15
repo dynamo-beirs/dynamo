@@ -68,9 +68,10 @@ document.addEventListener('DOMContentLoaded', () => {
 async function loadStats() {
     isLoading = true;
 
+    // One floating loader (out of the layout flow); the stat blocks below keep their
+    // space while loading (.is-loading), so nothing moves when the data arrives.
     const loaders = [
-        { id: 'team-season-loading',          text: 'Teamstatistieken worden geladen ...' },
-        { id: 'team-season-detailed-loading', text: 'Teamstatistieken worden geladen ...' }
+        { id: 'team-season-loading', text: 'Teamstatistieken worden geladen ...' }
     ];
     const errorIds   = ['team-season-error', 'team-season-detailed-error'];
     const contentIds = ['team-season-grid', 'team-season-detailed-stats'];
@@ -84,7 +85,7 @@ async function loadStats() {
     });
 
     errorIds.forEach(id => document.getElementById(id)?.classList.add('hidden'));
-    contentIds.forEach(id => document.getElementById(id)?.classList.add('hidden'));
+    contentIds.forEach(id => document.getElementById(id)?.classList.add('is-loading'));
 
     const teamPlayerToggle    = document.getElementById('team-player-toggle');
     const seasonAlltimeToggle = document.getElementById('season-alltime-toggle');
@@ -137,11 +138,17 @@ async function loadStats() {
         });
 
         loaders.forEach(({ id }) => document.getElementById(id)?.classList.add('hidden'));
-        contentIds.forEach(id => document.getElementById(id)?.classList.remove('hidden'));
+        contentIds.forEach(id => document.getElementById(id)?.classList.remove('is-loading'));
     } catch (error) {
         console.error('Error initializing statistics:', error);
 
         loaders.forEach(({ id }) => document.getElementById(id)?.classList.add('hidden'));
+        // Nothing to show: collapse the reserved space so only the error message remains
+        contentIds.forEach(id => {
+            const el = document.getElementById(id);
+            el?.classList.remove('is-loading');
+            el?.classList.add('hidden');
+        });
         errorIds.forEach(id => {
             FootballLoader.showError(id, 'Teamstatistieken konden niet worden geladen. Probeer opnieuw.');
         });
