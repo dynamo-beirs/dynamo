@@ -7,7 +7,12 @@
  *   age < MAX_STALE   → served from cache AT ONCE, and refreshed in the background.
  *                       If the refreshed data differs, a small notice offers a reload
  *                       (the page itself is not re-rendered behind the visitor's back).
- *   older / no cache  → network; if the network fails, an old cached copy is still used.
+ *   older / no cache  → the SNAPSHOT first (data/gid-<gid>.csv, a copy of the sheet that a GitHub
+ *                       Action refreshes every 15 minutes; same host, so fast). It is served at once
+ *                       and checked against Google after the page has loaded; Google's answer is stored
+ *                       in localStorage and a differing answer shows the reload notice.
+ *                       No snapshot (404, offline)? Then Google directly, and if that fails too an
+ *                       old cached copy is still used.
  *
  * The page's own data stays consistent: L1 is never swapped mid-page, a background
  * refresh only updates localStorage (and thereby the next page the visitor opens).
@@ -90,6 +95,52 @@ function networkFetch(url, { keepInMemory }) {
     return promise;
 }
 
+/* Snapshot (same-origin copy of a sheet, see scripts/snapshot.mjs) */
+
+function snapshotUrl(url) {
+    try {
+        const gid = new URL(url).searchParams.get('gid');
+        if (!gid || !/^\d+$/.test(gid)) return null;
+        // Resolved against this module, so it works under any base path (/dynamo/, localhost, ...).
+        // Keep the file naming in sync with scripts/snapshot.mjs and scripts/build.mjs.
+        return new URL(`../../data/gid-${gid}.csv`, import.meta.url).href;
+    } catch (e) {
+        return null;
+    }
+}
+
+const activeSnapshots = new Map();
+
+function fetchSnapshot(url) {
+    const snapUrl = snapshotUrl(url);
+    if (!snapUrl) return Promise.resolve(null);
+    if (activeSnapshots.has(snapUrl)) return activeSnapshots.get(snapUrl);
+
+    const promise = (async () => {
+        try {
+            const res = await fetch(snapUrl);
+            if (!res.ok) return null;
+            const text = await res.text();
+            if (!text.trim() || looksLikeHtml(text)) return null;
+            return text;
+        } catch (e) {
+            return null;   // no snapshot available: the caller falls back to Google
+        }
+    })();
+
+    activeSnapshots.set(snapUrl, promise);
+    return promise;
+}
+
+/* Run after the page has loaded, so the background check never competes with the first paint. */
+function afterLoad(task) {
+    if (typeof document === 'undefined' || document.readyState === 'complete') {
+        setTimeout(task, 0);
+    } else {
+        window.addEventListener('load', () => setTimeout(task, 0), { once: true });
+    }
+}
+
 /* Background refresh */
 
 function normalise(text) {
@@ -158,6 +209,16 @@ export async function fetchCsvCached(url) {
             revalidate(url, entry.data);
             return entry.data;
         }
+    }
+
+    // Snapshot: a copy of the sheet next to the site, refreshed every 15 minutes. Served at once;
+    // Google is asked afterwards and that answer goes into localStorage (not the snapshot itself).
+    const snapshot = await fetchSnapshot(url);
+    if (_memoryCache.has(url)) return _memoryCache.get(url);   // a concurrent caller got there first
+    if (snapshot !== null) {
+        _memoryCache.set(url, snapshot);
+        afterLoad(() => revalidate(url, snapshot));
+        return snapshot;
     }
 
     // Network (L3), with the old copy as a last resort when the network fails
