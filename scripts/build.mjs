@@ -14,9 +14,11 @@
  * on every push to master and commits the result.
  *
  * Early data requests (scripts/early-csv.json): a tiny inline script in <head> starts the
- * Google Sheets requests a page needs while the HTML is still being parsed, instead of after
+ * requests for the data a page needs while the HTML is still being parsed, instead of after
  * all modules have loaded, but only when the localStorage cache cannot serve the data
  * (see js/services/fetch-csv.js; keep CACHE_PREFIX / MAX_STALE below in sync with it).
+ * What is requested is the snapshot (data/gid-<gid>.csv, see scripts/snapshot.mjs), the same
+ * URL fetch-csv.js asks for first.
  *
  * The header (html/layout/header.html) is inlined between
  *   <!-- partial:header --> ... <!-- /partial:header -->
@@ -115,6 +117,8 @@ globalThis.window ??= {};   // data-service.js reads window.gsap at import time;
 const { SHEET_URLS } = await import(pathToFileURL(path.join(ROOT, 'js', 'services', 'data-service.js')).href);
 const CACHE_PREFIX = 'dynamo:csv:v1:';      // = fetch-csv.js
 const MAX_STALE_MS = 24 * 60 * 60 * 1000;   // = fetch-csv.js
+const SITE_BASE    = '/dynamo/';            // the site is served under this path (GitHub Pages project site)
+const sheetGid     = url => new URL(url).searchParams.get('gid');   // = scripts/snapshot.mjs
 
 function earlyCsvBlock(page) {
     const keys = EARLY_CSV[navKey(page)];
@@ -123,12 +127,14 @@ function earlyCsvBlock(page) {
         if (!SHEET_URLS[k]) throw new Error(`early-csv.json: unknown sheet "${k}" for ${page}`);
         return SHEET_URLS[k];
     });
+    // Pairs of [Google URL (= localStorage key), snapshot URL (= what is preloaded)].
     // Only preload what the cache cannot serve (missing or older than MAX_STALE); `fetch()` later
-    // reuses the response (same URL, anonymous CORS = fetch's default for a cross-origin URL).
-    const script = `(function(){try{var n=Date.now();${JSON.stringify(urls)}.forEach(function(u){` +
-        `var e=null;try{e=JSON.parse(localStorage.getItem('${CACHE_PREFIX}'+u))}catch(x){}` +
+    // reuses the response (same URL, same-origin default credentials = crossorigin="anonymous").
+    const pairs = urls.map(u => [u, `${SITE_BASE}data/gid-${sheetGid(u)}.csv`]);
+    const script = `(function(){try{var n=Date.now();${JSON.stringify(pairs)}.forEach(function(p){` +
+        `var e=null;try{e=JSON.parse(localStorage.getItem('${CACHE_PREFIX}'+p[0]))}catch(x){}` +
         `if(e&&n-e.timestamp<${MAX_STALE_MS})return;` +
-        `var l=document.createElement('link');l.rel='preload';l.as='fetch';l.crossOrigin='anonymous';l.href=u;document.head.appendChild(l)})}catch(x){}})();`;
+        `var l=document.createElement('link');l.rel='preload';l.as='fetch';l.crossOrigin='anonymous';l.href=p[1];document.head.appendChild(l)})}catch(x){}})();`;
     return `<!-- build:early-csv -->\n    <script>${script}</script>\n    <!-- /build:early-csv -->`;
 }
 

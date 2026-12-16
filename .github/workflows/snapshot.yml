@@ -1,0 +1,62 @@
+name: Snapshot (copy of the Google Sheets in data/)
+
+# Every 15 minutes: download the published sheets and commit them to master, but ONLY when
+# a sheet really changed (scripts/snapshot.mjs ignores line endings, so unchanged sheets,
+# such as past seasons, never produce a commit). The site serves this copy on a first visit
+# and checks Google behind it (js/services/fetch-csv.js).
+#
+# First run: Actions > Snapshot > Run workflow (the schedule only starts once this file is on master).
+# GitHub may delay scheduled runs by a few minutes and pauses them after 60 days without repo activity.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # commit data/ to master
+  pages: write      # ask Pages for a new build (see last step)
+
+concurrency:
+  group: master-writes
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Download the sheets
+        run: node scripts/snapshot.mjs
+
+      - name: Commit changed files (data/ only)
+        id: commit
+        run: |
+          git config user.name "GitHub Actions"
+          git config user.email "actions@github.com"
+          git add data
+          if git diff --cached --quiet; then
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --cached --name-only | sed 's#^data/gid-##; s#\.csv$##' | tr '\n' ' ')
+          git commit -m "Data: update snapshot (gid ${files% })"
+          git pull --rebase origin master
+          git push origin HEAD:master
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      # A push made with GITHUB_TOKEN does not start other workflows; ask Pages explicitly
+      # in case it does not rebuild by itself. Failure here is harmless.
+      - name: Request a Pages build
+        if: steps.commit.outputs.pushed == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"

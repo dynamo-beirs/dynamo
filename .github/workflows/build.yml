@@ -5,12 +5,14 @@ name: Build (CSS bundles, inlined header, sitemap)
 on:
   push:
     branches: [ master ]
+    paths-ignore:
+      - 'data/**'   # snapshot commits do not need a rebuild
 
 permissions:
   contents: write   # needed to push the generated files
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: master-writes   # shared with snapshot.yml: both push to master
   cancel-in-progress: false
 
 jobs:
